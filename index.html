@@ -55,16 +55,31 @@ body{
   border-right:1px solid var(--border);
   display:flex;flex-direction:column;
   position:sticky;top:0;height:100vh;overflow:hidden;
-  transition:transform .3s;
+  transition:width .25s ease,transform .3s ease,opacity .2s ease;
 }
+#app.sidebar-collapsed #sidebar{
+  width:0;border-right-width:0;opacity:0;pointer-events:none;
+}
+#app.sidebar-collapsed .menu-btn{display:inline-flex;align-items:center;justify-content:center}
 .sidebar-header{
-  padding:18px 16px 14px;
+  padding:18px 14px 14px 16px;
   border-bottom:1px solid var(--border);
   display:flex;align-items:center;gap:10px;
 }
-.sidebar-logo{font-size:1.5rem}
-.sidebar-title{font-size:.95rem;font-weight:700;color:var(--accent)}
-.sidebar-sub{font-size:.72rem;color:var(--muted);margin-top:1px}
+.sidebar-header-text{min-width:0;flex:1}
+.sidebar-logo{font-size:1.5rem;flex-shrink:0}
+.sidebar-title{font-size:.95rem;font-weight:700;color:var(--accent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sidebar-sub{font-size:.72rem;color:var(--muted);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sidebar-collapse-btn{
+  flex-shrink:0;width:28px;height:28px;border-radius:6px;
+  border:1px solid var(--border);background:var(--surface2);color:var(--muted);
+  font-size:.95rem;line-height:1;cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;
+  transition:all .15s;
+}
+.sidebar-collapse-btn:hover{
+  border-color:var(--accent);color:var(--accent);background:var(--accent-dim);
+}
 
 /* 课程选择器（侧边栏） */
 .sidebar-course{
@@ -1009,9 +1024,10 @@ body{
    响应式
 ════════════════════════════════════════════════════════ */
 @media(max-width:700px){
-  #sidebar{position:fixed;left:0;top:0;z-index:50;height:100vh;transform:translateX(-100%);}
+  #sidebar{position:fixed;left:0;top:0;z-index:50;height:100vh;width:var(--sidebar-w);transform:translateX(-100%);opacity:1;pointer-events:auto;border-right-width:1px;}
+  #app.sidebar-collapsed #sidebar{width:var(--sidebar-w);opacity:1;pointer-events:auto;border-right-width:1px;}
   #sidebar.open{transform:translateX(0)}
-  .menu-btn{display:block}
+  .menu-btn{display:inline-flex;align-items:center;justify-content:center}
   #question-area{padding:16px}
   .topbar{padding:12px 16px}
   .special-btns-row{flex-direction:column}
@@ -1023,10 +1039,11 @@ body{
   <nav id="sidebar">
     <div class="sidebar-header">
       <div class="sidebar-logo">📚</div>
-      <div>
+      <div class="sidebar-header-text">
         <div class="sidebar-title">复习助手</div>
         <div class="sidebar-sub" id="sidebarSubtitle">刷题 / 练习模式</div>
       </div>
+      <button class="sidebar-collapse-btn" id="sidebarCollapseBtn" onclick="toggleSidebar()" title="收起侧边栏（沉浸式复习）" aria-label="收起侧边栏">«</button>
     </div>
     <!-- 课程选择器 -->
     <div class="sidebar-course">
@@ -2327,14 +2344,40 @@ function init() {
   refreshCourseUI();
   updateGlobalProgress();
 
-  document.getElementById('menuBtn').addEventListener('click', () => {
-    document.getElementById('sidebar').classList.toggle('open');
-  });
-  document.getElementById('main').addEventListener('click', (e) => {
-    if (window.innerWidth <= 700 && !e.target.closest('#menuBtn')) {
-      document.getElementById('sidebar').classList.remove('open');
-    }
-  });
+  // 恢复侧边栏折叠状态（仅桌面端生效）
+  try {
+    const collapsed = localStorage.getItem('quiz_sidebar_collapsed') === '1';
+    const appEl = document.getElementById('app');
+    if (appEl) appEl.classList.toggle('sidebar-collapsed', collapsed);
+    const menuBtn = document.getElementById('menuBtn');
+    if (menuBtn) menuBtn.title = collapsed ? '展开侧边栏' : '菜单';
+  } catch(e) {}
+
+  if (!window._sidebarEventsBound) {
+    window._sidebarEventsBound = true;
+    document.getElementById('menuBtn').addEventListener('click', () => {
+      toggleSidebar();
+    });
+    document.getElementById('main').addEventListener('click', (e) => {
+      if (window.innerWidth <= 700 && !e.target.closest('#menuBtn')) {
+        document.getElementById('sidebar').classList.remove('open');
+      }
+    });
+  }
+}
+
+function toggleSidebar() {
+  const sidebar = document.getElementById('sidebar');
+  const appEl = document.getElementById('app');
+  if (!sidebar || !appEl) return;
+  if (window.innerWidth <= 700) {
+    sidebar.classList.toggle('open');
+    return;
+  }
+  const collapsed = appEl.classList.toggle('sidebar-collapsed');
+  const menuBtn = document.getElementById('menuBtn');
+  if (menuBtn) menuBtn.title = collapsed ? '展开侧边栏' : '菜单';
+  try { localStorage.setItem('quiz_sidebar_collapsed', collapsed ? '1' : '0'); } catch(e) {}
 }
 
 /* ────────────────────────────────────────────
